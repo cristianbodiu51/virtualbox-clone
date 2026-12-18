@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VirtualBox Clone</title>
+<meta name="claude:search" content="Gestore di macchine virtuali simulato, ispirato a VirtualBox. Si possono creare, avviare, mettere in pausa e spegnere VM finte, vedere i dettagli hardware e uno schermo di avvio simulato. Aspetto da applicazione desktop con barra degli strumenti e pannello laterale.">
+<style>
+:root{--bg:#f3f4f6;--panel:#fff;--side:#e9ebef;--line:#d3d7de;--ink:#1d2330;--mute:#667085;--acc:#2f6fed;--accink:#fff;--ok:#1f9d55;--warn:#c98a00;--scr:#0c1118;--scrink:#9fe3b0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14171d;--panel:#1c2028;--side:#171a21;--line:#2c323d;--ink:#e6e9ef;--mute:#98a2b3;--acc:#5b8cff;--accink:#0b1020;--ok:#3ecf7d;--warn:#e5b341;--scr:#05080c}}
+:root[data-theme="dark"]{--bg:#14171d;--panel:#1c2028;--side:#171a21;--line:#2c323d;--ink:#e6e9ef;--mute:#98a2b3;--acc:#5b8cff;--accink:#0b1020;--ok:#3ecf7d;--warn:#e5b341;--scr:#05080c}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.menu{display:flex;gap:2px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;align-items:center}
+.menu span{padding:3px 9px;border-radius:4px;color:var(--mute)}
+.menu b{margin-left:auto;font-weight:600;padding-right:6px}
+.menu button{border:0;background:none;padding:3px 9px;border-radius:4px;color:var(--mute)}
+.tools{display:flex;gap:4px;padding:8px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:74px;padding:6px 10px;border:1px solid transparent;border-radius:6px;background:none;font-size:12px}
+.tools button:hover:not(:disabled){background:var(--bg);border-color:var(--line)}
+.tools button:disabled{opacity:.4;cursor:default}
+.tools i{font-style:normal;font-size:20px;line-height:1}
+.main{flex:1;display:flex;min-height:0}
+.side{width:250px;background:var(--side);border-right:1px solid var(--line);overflow-y:auto;flex-shrink:0}
+.side h3{margin:0;padding:10px 12px 6px;font-size:12px;font-weight:600;color:var(--mute)}
+.vm{display:flex;gap:10px;align-items:center;width:100%;padding:8px 12px;border:0;background:none;text-align:left;border-left:3px solid transparent}
+.vm:hover{background:var(--bg)}
+.vm[aria-selected=true]{background:var(--panel);border-left-color:var(--acc)}
+.vm .ic{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;font-size:12px;font-weight:700;color:#fff;flex-shrink:0}
+.vm .nm{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vm small{color:var(--mute);display:flex;align-items:center;gap:5px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.dot.run{background:var(--ok)}.dot.pause{background:var(--warn)}
+.detail{flex:1;overflow-y:auto;padding:16px;min-width:0}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px;flex-wrap:wrap}
+.head h2{margin:0;font-size:20px}
+.head p{margin:2px 0 0;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;margin-bottom:12px}
+.card h4{margin:0;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px}
+.card dl{margin:0;padding:8px 12px;display:grid;grid-template-columns:120px 1fr;gap:4px 10px}
+.card dt{color:var(--mute)}.card dd{margin:0;overflow-wrap:anywhere}
+.screen{background:var(--scr);color:var(--scrink);border-radius:6px;aspect-ratio:4/3;padding:10px;font:11px/1.35 ui-monospace,Menlo,Consolas,monospace;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;border:1px solid var(--line)}
+.screen.off{justify-content:center;align-items:center;color:#5d6b7c;font-size:12px;text-align:center}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:6px;overflow:hidden}
+.bar div{height:100%;background:var(--acc);transition:width .4s}
+.stats{padding:8px 12px;font-size:12px;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:0;width:min(400px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:16px;display:grid;gap:10px}
+dialog h3{margin:0}
+label{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+input,select{font:inherit;padding:7px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
+.btn{padding:7px 14px;border-radius:5px;border:1px solid var(--line);background:var(--panel)}
+.btn.p{background:var(--acc);color:var(--accink);border-color:var(--acc);font-weight:600}
+.empty{color:var(--mute);padding:40px 12px;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:6px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+@media(max-width:760px){.main{flex-direction:column}.side{width:100%;max-height:170px;border-right:0;border-bottom:1px solid var(--line)}.grid{grid-template-columns:1fr}.menu span{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="menu"><span>File</span><span>Macchina</span><span>Aiuto</span><button id="theme" aria-label="Cambia tema">Tema</button><b>Gestore VirtualBox</b></div>
+<div class="tools" role="toolbar" aria-label="Azioni">
+<button id="bNew"><i>✚</i>Nuova</button>
+<button id="bSet" disabled><i>⚙</i>Impostazioni</button>
+<button id="bClone" disabled><i>⎘</i>Clona</button>
+<button id="bStart" disabled><i>▶</i>Avvia</button>
+<button id="bPause" disabled><i>⏸</i>Pausa</button>
+<button id="bStop" disabled><i>⏻</i>Spegni</button>
+<button id="bDel" disabled><i>🗑</i>Rimuovi</button>
+</div>
+<div class="main">
+<nav class="side" aria-label="Macchine virtuali"><h3>Macchine virtuali</h3><div id="list" role="listbox"></div></nav>
+<section class="detail" id="detail"></section>
+</div>
+<dialog id="dlg"><form method="dialog" id="frm" onsubmit="return false">
+<h3 id="dT">Nuova macchina virtuale</h3>
+<label>Nome<input id="fName" value="Nuova VM" required></label>
+<label>Sistema operativo<select id="fOs"></select></label>
+<label>Memoria (MB)<input id="fRam" type="number" min="256" step="256" value="2048"></label>
+<label>CPU<input id="fCpu" type="number" min="1" max="16" value="2"></label>
+<label>Disco (GB)<input id="fDisk" type="number" min="4" value="25"></label>
+<div class="row"><button class="btn" id="dCancel" type="button">Annulla</button><button class="btn p" id="dOk" type="button">Salva</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status"></div>
+<script>
+var OS={"Ubuntu 24.04":["#e9541f","Ubuntu"],"Windows 11":["#1478d4","Win"],"Debian 12":["#c4144f","Deb"],"Fedora 40":["#3a6ab6","Fed"],"macOS (finto)":["#6b7280","Mac"],"Arch Linux":["#1793d1","Arch"]};
+var vms=[
+{id:1,name:"Ubuntu Dev",os:"Ubuntu 24.04",ram:4096,cpu:4,disk:40,state:"off"},
+{id:2,name:"Windows di prova",os:"Windows 11",ram:8192,cpu:4,disk:80,state:"off"},
+{id:3,name:"Server Debian",os:"Debian 12",ram:1024,cpu:1,disk:20,state:"off"}
+],sel=1,nid=4,edit=null,timers={};
+var $=function(i){return document.getElementById(i)};
+var LAB={off:"Spenta",boot:"Avvio…",run:"In esecuzione",pause:"In pausa"};
+var LOG=function(v){return["BIOS VBox v6.1 - Cloned Edition","CPU: "+v.cpu+" core virtuali rilevati","RAM: "+v.ram+" MB OK","Disco: "+v.disk+" GB (VDI dinamico)","Avvio da disco...","Caricamento kernel "+v.os+"...","[ OK ] Rete NAT attiva","[ OK ] Servizi di sistema avviati","Benvenuto in "+v.os+"!","$ _"]};
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function cur(){return vms.filter(function(v){return v.id===sel})[0]}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on")},1800)}
+function renderList(){
+var h="";vms.forEach(function(v){var o=OS[v.os]||["#666","VM"];
+h+='<button class="vm" role="option" aria-selected="'+(v.id===sel)+'" data-id="'+v.id+'"><span class="ic" style="background:'+o[0]+'">'+o[1]+'</span><span><span class="nm">'+esc(v.name)+'</span><small><i class="dot '+(v.state==="run"?"run":v.state==="pause"?"pause":"")+'"></i>'+LAB[v.state]+'</small></span></button>'});
+$("list").innerHTML=h||'<div class="empty">Nessuna macchina</div>';
+Array.prototype.forEach.call($("list").querySelectorAll(".vm"),function(b){b.onclick=function(){sel=+b.dataset.id;render()}})}
+function renderDetail(){
+var v=cur(),d=$("detail");
+if(!v){d.innerHTML='<div class="empty"><h2>Benvenuto</h2><p>Crea la tua prima macchina virtuale con il pulsante Nuova.</p></div>';return}
+var scr;
+if(v.state==="off")scr='<div class="screen off">Macchina spenta<br>Premi Avvia per accenderla</div>';
+else{var l=LOG(v),n=v.state==="boot"?(v.step||1):l.length;if(v.state==="pause")n=l.length;
+scr='<div class="screen">'+l.slice(0,n).map(esc).join("<br>")+'</div>'}
+var cpu=v.state==="run"?Math.round(5+Math.random()*30):0;
+d.innerHTML='<div class="head"><div><h2>'+esc(v.name)+'</h2><p>'+esc(v.os)+' · '+LAB[v.state]+'</p></div></div>'+
+'<div class="grid"><div>'+
+'<div class="card"><h4>Generale</h4><dl><dt>Nome</dt><dd>'+esc(v.name)+'</dd><dt>Sistema operativo</dt><dd>'+esc(v.os)+'</dd></dl></div>'+
+'<div class="card"><h4>Sistema</h4><dl><dt>Memoria</dt><dd>'+v.ram+' MB</dd><dt>Processori</dt><dd>'+v.cpu+'</dd><dt>Avvio</dt><dd>Disco, Ottico</dd><dt>Accelerazione</dt><dd>VT-x/AMD-V (simulata)</dd></dl></div>'+
+'<div class="card"><h4>Archiviazione</h4><dl><dt>Controller SATA</dt><dd>'+esc(v.name.replace(/\s/g,"_"))+'.vdi ('+v.disk+' GB)</dd><dt>Ottico</dt><dd>Vuoto</dd></dl></div>'+
+'<div class="card"><h4>Rete</h4><dl><dt>Scheda 1</dt><dd>Intel PRO/1000 (NAT)</dd><dt>Audio</dt><dd>Host: PulseAudio</dd></dl></div>'+
+'</div><div><div class="card"><h4>Anteprima</h4><div style="padding:10px">'+scr+'<div class="bar" title="CPU"><div style="width:'+cpu+'%"></div></div><div class="stats">CPU '+cpu+'% · RAM '+(v.state==="off"?0:Math.round(v.ram*.35))+' MB</div></div></div></div></div>'}
+function buttons(){
+var v=cur(),s=v?v.state:null;
+$("bSet").disabled=!v||s!=="off";$("bClone").disabled=!v;$("bDel").disabled=!v||s!=="off";
+$("bStart").disabled=!v||s==="boot"||s==="run";
+$("bStart").lastChild.textContent=s==="pause"?"Riprendi":"Avvia";
+$("bPause").disabled=!(s==="run");$("bStop").disabled=!v||s==="off"}
+function render(){renderList();renderDetail();buttons()}
+function start(v){
+if(v.state==="pause"){v.state="run";render();return}
+v.state="boot";v.step=1;render();
+timers[v.id]=setInterval(function(){v.step++;if(v.step>=LOG(v).length){clearInterval(timers[v.id]);v.state="run"}if(cur()===v||true)render()},550)}
+function stop(v){clearInterval(timers[v.id]);v.state="off";render();toast(v.name+" spenta")}
+$("bStart").onclick=function(){var v=cur();if(v)start(v)};
+$("bPause").onclick=function(){var v=cur();v.state="pause";render()};
+$("bStop").onclick=function(){stop(cur())};
+$("bDel").onclick=function(){var v=cur();vms=vms.filter(function(x){return x!==v});sel=vms.length?vms[0].id:null;render();toast("Macchina rimossa")};
+$("bClone").onclick=function(){var v=cur(),c=JSON.parse(JSON.stringify(v));c.id=nid++;c.name=v.name+" (clone)";c.state="off";vms.push(c);sel=c.id;render();toast("Clone creato")};
+$("fOs").innerHTML=Object.keys(OS).map(function(k){return"<option>"+k+"</option>"}).join("");
+function openDlg(v){edit=v;$("dT").textContent=v?"Impostazioni":"Nuova macchina virtuale";
+$("fName").value=v?v.name:"Nuova VM";$("fOs").value=v?v.os:"Ubuntu 24.04";$("fRam").value=v?v.ram:2048;$("fCpu").value=v?v.cpu:2;$("fDisk").value=v?v.disk:25;$("dlg").showModal()}
+$("bNew").onclick=function(){openDlg(null)};
+$("bSet").onclick=function(){openDlg(cur())};
+$("dCancel").onclick=function(){$("dlg").close()};
+$("dOk").onclick=function(){
+var n=$("fName").value.trim();if(!n){$("fName").focus();return}
+var o={name:n,os:$("fOs").value,ram:Math.max(256,+$("fRam").value||256),cpu:Math.min(16,Math.max(1,+$("fCpu").value||1)),disk:Math.max(4,+$("fDisk").value||4)};
+if(edit){Object.assign(edit,o);toast("Impostazioni salvate")}
+else{o.id=nid++;o.state="off";vms.push(o);sel=o.id;toast("Macchina creata")}
+$("dlg").close();render()};
+$("theme").onclick=function(){var r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()==="#14171d";r.setAttribute("data-theme",dark?"light":"dark")};
+setInterval(function(){var v=cur();if(v&&v.state==="run")renderDetail()},2000);
+render();
+</script>
+</body>
+</html>
