@@ -1,4 +1,3 @@
-# virtualbox-clone
 # VirtualBox Clone
 
 Interfaccia di un gestore di macchine virtuali in stile VirtualBox, interamente simulata. È un singolo file HTML, senza dipendenze e senza build.
